@@ -2,7 +2,7 @@
 # Target: Linux/POSIX. Also builds with mingw32-make on Windows.
 
 CC     = gcc
-CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Wshadow -Wconversion
+CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -D_POSIX_C_SOURCE=200809L
 
 COMMON := src/wire.c src/dns_hdr.c src/dns_encode.c src/dns_query.c \
           src/hexdump.c src/dns_socket.c src/dns_parse.c src/dns_name.c \
@@ -18,6 +18,8 @@ SRCS_TEST7 := src/test_records.c src/wire.c src/dns_hdr.c src/dns_name.c \
               src/dns_records.c src/dns_parse.c
 SRCS_TEST8 := src/test_cache.c src/dns_cache.c src/dns_name.c src/dns_records.c \
               src/dns_parse.c src/wire.c src/dns_hdr.c
+SRCS_FUZZ  := src/fuzz_parser.c src/dns_name.c src/dns_records.c src/dns_parse.c \
+              src/wire.c src/dns_hdr.c
 
 ifeq ($(OS),Windows_NT)
     BIN       := sysdns.exe
@@ -37,11 +39,12 @@ else
     TEST6_BIN := test_parse
     TEST7_BIN := test_records
     TEST8_BIN := test_cache
+    FUZZ_BIN  := fuzz_parser
     RM        := rm -f
     LDLIBS    :=
 endif
 
-.PHONY: all clean debug sanitize test
+.PHONY: all clean debug sanitize test fuzz
 
 all: $(BIN)
 
@@ -66,6 +69,12 @@ $(TEST7_BIN): $(SRCS_TEST7)
 $(TEST8_BIN): $(SRCS_TEST8)
 	$(CC) $(CFLAGS) -o $@ $(SRCS_TEST8) $(LDLIBS)
 
+$(FUZZ_BIN): $(SRCS_FUZZ)
+	$(CC) $(CFLAGS) -o $@ $(SRCS_FUZZ) $(LDLIBS)
+
+fuzz: $(FUZZ_BIN)
+	./$(FUZZ_BIN)
+
 debug:
 	$(CC) $(CFLAGS) -g -O0 -DDEBUG -o $(BIN) $(SRCS_MAIN) $(LDLIBS)
 
@@ -87,4 +96,4 @@ test: $(BIN) $(TEST2_BIN) $(TEST3_BIN) $(TEST4_BIN) $(TEST6_BIN) $(TEST7_BIN) $(
 	./$(BIN) --version
 
 clean:
-	-$(RM) $(BIN) $(TEST2_BIN) $(TEST3_BIN) $(TEST4_BIN) $(TEST6_BIN) $(TEST7_BIN) $(TEST8_BIN)
+	-$(RM) $(BIN) $(TEST2_BIN) $(TEST3_BIN) $(TEST4_BIN) $(TEST6_BIN) $(TEST7_BIN) $(TEST8_BIN) $(FUZZ_BIN)

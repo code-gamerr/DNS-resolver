@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    name: Build and Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Build
+      run: |
+        cd sysdns
+        make clean
+        make all
+    
+    - name: Run Tests
+      run: |
+        cd sysdns
+        make test
+    
+    - name: Test End-to-End Query
+      run: |
+        cd sysdns
+        ./sysdns example.com A --server 8.8.8.8
+        ./sysdns example.com AAAA --server 8.8.8.8
+  
+  sanitizers:
+    name: Address and UB Sanitizers
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Build with Sanitizers
+      run: |
+        cd sysdns
+        make clean
+        make sanitize
+    
+    - name: Run Fuzzer with Sanitizers
+      run: |
+        cd sysdns
+        gcc -std=c11 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -D_POSIX_C_SOURCE=200809L -g -O1 -fsanitize=address,undefined -o fuzz_parser src/fuzz_parser.c src/dns_name.c src/dns_records.c src/dns_parse.c src/wire.c src/dns_hdr.c
+        ./fuzz_parser
+  
+  windows-mingw:
+    name: Windows MinGW Build
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: MINGW64
+        update: true
+        install: >-
+          mingw-w64-x86_64-gcc
+          make
+    
+    - name: Build with MinGW
+      run: |
+        cd sysdns
+        make clean
+        make all
+    
+    - name: Run Tests
+      run: |
+        cd sysdns
+        make test
