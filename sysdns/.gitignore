@@ -11,3 +11,4 @@
 /test_parse
 /test_records
 /test_cache
+/fuzz_parser

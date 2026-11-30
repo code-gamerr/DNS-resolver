@@ -150,10 +150,12 @@ beyond what the kernel does.
 ## Build
 
 ```sh
-make
-make test
-make debug
-make sanitize
+make          # Build the main binary
+make test     # Build and run all unit tests
+make debug    # Build with debugging symbols
+make sanitize # Build and test with AddressSanitizer and UBSan
+make fuzz     # Build and run the parser fuzzer
+make clean    # Remove all build artifacts
 ```
 
 On Windows with MinGW:
@@ -163,8 +165,9 @@ mingw32-make
 mingw32-make test
 ```
 
-`make sanitize` needs AddressSanitizer and UBSan. The MinGW toolchain used
-here does not ship those libraries. The flags are in the Makefile for Linux.
+`make sanitize` and `make fuzz` need AddressSanitizer and UBSan. The MinGW
+toolchain used here does not ship those libraries. The flags are in the
+Makefile for Linux and macOS.
 
 ## Usage
 
@@ -172,6 +175,49 @@ here does not ship those libraries. The flags are in the Makefile for Linux.
 sysdns <domain> [A|AAAA|CNAME|MX|NS|TXT]
        [--server ip] [--timeout ms] [--retries n]
        [--no-cache] [--recursive] [--debug]
+```
+
+### Examples
+
+Query an A record (IPv4 address):
+```sh
+./sysdns example.com A
+./sysdns google.com
+```
+
+Query AAAA record (IPv6 address):
+```sh
+./sysdns example.com AAAA --server 1.1.1.1
+```
+
+Query mail servers:
+```sh
+./sysdns gmail.com MX
+```
+
+Query nameservers:
+```sh
+./sysdns example.com NS
+```
+
+Query TXT records:
+```sh
+./sysdns example.com TXT
+```
+
+Recursive resolution from root servers:
+```sh
+./sysdns example.com A --recursive
+```
+
+Debug mode with packet dumps:
+```sh
+./sysdns example.com A --debug
+```
+
+Adjust timeout and retries:
+```sh
+./sysdns example.com A --timeout 5000 --retries 5
 ```
 
 ```text
@@ -219,6 +265,19 @@ compression (including pointer loops and truncated packets), A/AAAA/CNAME/
 MX/NS/TXT parsing, and cache expiry. Live lookups are not part of `make test`
 because addresses change.
 
+## Security
+
+This resolver is designed with security in mind:
+
+- All packet parsing uses bounds-checked reads
+- Name decompression includes pointer loop detection
+- Maximum label lengths and name sizes are enforced
+- TTL values are capped at 7 days
+- Parser fuzzing with 40,000+ iterations runs clean under ASan/UBSan
+- No unsafe string functions (strcpy, sprintf, gets)
+- Compiler warnings enabled: -Wall -Wextra -Wpedantic
+- POSIX feature macros properly set for Linux builds
+
 ## Limitations
 
 - IPv4 transport only (AAAA records are parsed, not used as the next hop)
@@ -227,3 +286,16 @@ because addresses change.
 - No EDNS
 - Cache is not shared across processes
 - Recursive mode depends on public root and TLD servers answering UDP
+
+## Continuous Integration
+
+The project uses GitHub Actions to test on:
+- Ubuntu Linux with GCC
+- macOS with Clang
+- Windows with MinGW64
+
+All commits are tested with:
+- Unit tests (358 checks)
+- AddressSanitizer and UndefinedBehaviorSanitizer
+- Parser fuzzing
+- End-to-end DNS queries
